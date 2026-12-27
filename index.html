@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S8KgDWmjLwx4HJ+T+siufdTZNQYkWpjow3QnZolBI/4='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dBma8IxtCa5NdTENCVLq8EPIBEn7WdhHGFivdurCqJ0='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -852,7 +852,7 @@ function takeBackAck(e){
   if (!acked(e)) return refresh();
   change(() => { state.acks = state.acks.filter(a => !covers(a, e)); }, `${e.name}: acknowledgment taken back.`);
 }
-const together = (n, word) => plural(n, word).replace(" ", "\u00a0");   /* "8 weeks" never splits over two lines */
+const together = (n, word) => plural(n, word).replace(" ", "\u00a0");   /* keeps "8 weeks" on one line */
 /* A stuck lift: its name and how long, the weight, and the button. Clicking the rest of the row opens its chart, like in the other list. */
 function stuckRow({e, weeks, trained}){
   const extra = e === bench ? "" : label(e);
@@ -1174,7 +1174,9 @@ function removeWeigh(id){
 
 /* ---------- Muscle diagram ----------
    Red-orange: the main muscle of a lift that went up in the last 7 days.
-   Soft orange: trained in the last 7 days. Faded: 8 to 14 days ago. Glass: longer, or never. */
+   Soft orange: trained today or yesterday. Faded: 2 to 4 days ago. Glass: longer, or never.
+   Most muscles get trained twice a week, so in a normal week they come back after 3 days at most. Longer times would leave everything lit all the time. */
+const RESTED = {fade:2, off:5};   /* days since it was trained */
 const model = JSON.parse(document.getElementById("model").textContent);
 const muscleNames = {chest:"Chest", "front-deltoids":"Front shoulders", "back-deltoids":"Rear shoulders", biceps:"Biceps", triceps:"Triceps", forearm:"Forearms", trapezius:"Traps",
   "upper-back":"Upper back", "lower-back":"Lower back", abs:"Abs", obliques:"Obliques", gluteal:"Glutes", quadriceps:"Quads", hamstring:"Hamstrings", adductor:"Inner thighs", calves:"Calves"};
@@ -1189,7 +1191,7 @@ function muscleState(){
     byId[w.ex].muscles.forEach(m => seen(m, w.date, byId[w.ex].name));
     if (daysBetween(w.date, today()) < 7) all[byId[w.ex].muscles[0]]?.ups.push(w);
   });
-  Object.values(all).forEach(s => { const ago = s.last ? daysBetween(s.last, today()) : 99; s.ago = ago; s.tone = s.ups.length ? "up" : ago < 7 ? "on" : ago < 14 ? "fade" : "off"; });
+  Object.values(all).forEach(s => { const ago = s.last ? daysBetween(s.last, today()) : 99; s.ago = ago; s.tone = s.ups.length ? "up" : ago < RESTED.fade ? "on" : ago < RESTED.off ? "fade" : "off"; });
   return all;
 }
 
@@ -1216,13 +1218,13 @@ function figure(side, all){
 const joined = list => list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
 function musclePanel(){
   const all = muscleState(), entries = Object.entries(all), lit = entries.filter(([, s]) => s.ago < 7).length, never = entries.every(([, s]) => !s.last);
-  const rest = entries.filter(([, s]) => s.last && s.ago >= 7).sort((a, b) => b[1].ago - a[1].ago), oldest = rest.filter(([, s]) => s.ago === rest[0][1].ago).map(([m]) => muscleNames[m].toLowerCase());
+  const rest = entries.filter(([, s]) => s.last && s.ago >= RESTED.fade).sort((a, b) => b[1].ago - a[1].ago), oldest = rest.filter(([, s]) => s.ago === rest[0][1].ago).map(([m]) => muscleNames[m].toLowerCase());
   const names = oldest.length > 3 ? [...oldest.slice(0, 3), `${oldest.length - 3} more`] : oldest;
-  const line = never ? "Check in a session and the muscles you trained light up." : rest.length ? `Longest rest: ${joined(names)}, ${rest[0][1].ago} days.` : lit === entries.length ? "Every muscle trained in the last 7 days." : `${lit} of ${entries.length} muscles trained in the last 7 days.`;
+  const line = never ? "Check in a session and the muscles you trained light up." : rest.length ? `Longest rest: ${joined(names)}, ${together(rest[0][1].ago, "day")}.` : lit === entries.length ? "Every muscle trained today or yesterday." : `${lit} of ${entries.length} muscles trained in the last 7 days.`;
   return card("c5 tall", "Muscles", never ? "" : `Last 7 days: ${lit} of ${entries.length}`,
-    `<div class="figures" role="group" aria-label="Front and back of the body. ${never ? "Nothing trained yet" : ["up", "on", "fade"].map((t, i) => [["Weight went up", "Trained in the last 7 days", "8 to 14 days ago"][i], entries.filter(([, s]) => s.tone === t).map(([m]) => muscleNames[m].toLowerCase())]).filter(x => x[1].length).map(([a, b]) => `${a}: ${b.join(", ")}`).join(". ")}.">${figure("front", all)}${figure("back", all)}<div class="bubble" role="status" hidden></div></div>
+    `<div class="figures" role="group" aria-label="Front and back of the body. ${never ? "Nothing trained yet" : ["up", "on", "fade"].map((t, i) => [["Weight went up", "Trained today or yesterday", "2 to 4 days ago"][i], entries.filter(([, s]) => s.tone === t).map(([m]) => muscleNames[m].toLowerCase())]).filter(x => x[1].length).map(([a, b]) => `${a}: ${b.join(", ")}`).join(". ")}.">${figure("front", all)}${figure("back", all)}<div class="bubble" role="status" hidden></div></div>
      <p class="about">${line}</p>
-     <div class="foot"><div class="key"><span style="--k:var(--up)">Weight went up</span><span style="--k:var(--trained)">Last 7 days</span><span style="--k:var(--faded)">8 to 14 days</span><span style="--k:rgba(255,255,255,.2)">Longer</span></div></div>`);
+     <div class="foot"><div class="key"><span style="--k:var(--up)">Weight went up</span><span style="--k:var(--trained)">Today or yesterday</span><span style="--k:var(--faded)">2 to 4 days ago</span><span style="--k:rgba(255,255,255,.2)">Longer</span></div></div>`);
 }
 function readMuscle(m, ev){
   const box = stage.querySelector(".figures"), bubble = box?.querySelector(".bubble");
