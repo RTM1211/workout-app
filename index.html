@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dBma8IxtCa5NdTENCVLq8EPIBEn7WdhHGFivdurCqJ0='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-B37ALkvb3xaykKiaz5yaXctIfSZ4trmWK/b81JMu16o='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -722,7 +722,7 @@ const tick = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 
 /* ---------- Log screen ---------- */
 /* What's on screen right now but not saved yet */
 const blank = () => ({typed:null, when:null, fix:null, aim:null, aimEx:null, weigh:null, weighDate:null, weighFix:null, badDate:null});
-const ui = {date:today(), ex:"bench", open:false, lift:"bench", lifts:"top", goal:null, year:null, weighOpen:false, ...blank()};
+const ui = {date:today(), ex:"bench", open:false, lift:"bench", lifts:"top", goal:null, year:null, keepYear:false, weighOpen:false, ...blank()};
 
 function checkIn(){
   const now = today(), end = ui.date > shift(now, -7) ? now : ui.date, bad = ui.badDate;   /* bad: what's in the date box can't be used */
@@ -1114,7 +1114,7 @@ function readDay(date){
   bubble.style.left = Math.max(0, Math.min(x - w / 2, wrap.scrollWidth - w)) + "px";
   bubble.style.top = (above > -56 ? above : cell.offsetTop + cell.offsetHeight + 8) + "px";
 }
-const openDay = date => { Object.assign(ui, blank(), {date}); location.hash = "log"; };
+const openDay = date => { Object.assign(ui, blank(), {date, keepYear:true}); location.hash = "log"; };
 
 /* ---------- Bodyweight ----------
    One weigh-in per day at most. Up or down is never called good or bad: that's yours to decide. */
@@ -1410,7 +1410,9 @@ function refresh(){
   const places = [...stage.querySelectorAll("[data-scroll]")].map(x => [x.dataset.scroll, x.scrollTop, x.scrollLeft]);
   const next = document.createElement("template");
   next.innerHTML = layout(screens[here()]());
-  const key = document.activeElement?.dataset?.key;
+  const held = document.activeElement, key = held?.dataset?.key;
+  /* Using the keyboard: when the button you pressed goes away, the next one like it takes over, or else the first one in its card */
+  const kind = key && held.matches("button:focus-visible") && `[data-${Object.keys(held.dataset)[0]}]`, place = kind && [...stage.querySelectorAll(kind)].indexOf(held), home = kind && [...stage.querySelectorAll(".card")].indexOf(held.closest(".card"));
   stage.classList.remove("enter");
   const swap = (a, b) => { if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; };
   swap(stage.querySelector(".top"), next.content.querySelector(".top"));
@@ -1421,7 +1423,7 @@ function refresh(){
   places.forEach(([name, top, left]) => { const again = stage.querySelector(`[data-scroll="${name}"]`); if (again && top) again.scrollTop = top; if (again && left) again.scrollLeft = left; });
   drawChart(true);
   if (key && document.activeElement?.dataset?.key !== key){
-    const again = stage.querySelector(`[data-key="${key}"]`);
+    const again = stage.querySelector(`[data-key="${key}"]`) || (kind && ([...stage.querySelectorAll(kind)].slice(0, place + 1).at(-1) || stage.querySelectorAll(".card")[home]?.querySelector("button"))) || null;
     again?.focus({preventScroll:true});
     if (key === "weight") again?.select();   /* so typing the next weight replaces the old one */
   }
@@ -1533,8 +1535,9 @@ stage.addEventListener("click", ev => {
   const b = ev.target.closest("button");
   if (!b) return;
   const d = b.dataset;
-  /* Your other device deleted this entry, and the screen hadn't caught up yet */
-  const gone = Object.entries({fix:"weights", remove:"weights", wfix:"body", wremove:"body", drop:"goals"}).some(([k, list]) => d[k] && !state[list].some(x => x.id === Number(d[k])));
+  /* Your other device deleted this entry or lift, and the screen hadn't caught up yet */
+  const gone = Object.entries({fix:"weights", remove:"weights", wfix:"body", wremove:"body", drop:"goals"}).some(([k, list]) => d[k] && !state[list].some(x => x.id === Number(d[k])))
+    || ["ex", "edit"].some(k => d[k] && !byId[d[k]]) || ["lift", "ack", "unack", "entries", "next"].some(k => d[k] && !byId[d[k]]?.tracked);
   if (gone || (d.remove && (ex => needsWeight(ex) && weightsOf(ex).length < 2)(state.weights.find(w => w.id === Number(d.remove)).ex))){ Object.assign(ui, blank()); return refresh(); }
   if (d.edit) return openEditor(byId[d.edit]);
   if (d.add) return openEditor(null, {days:[d.add]});
@@ -1666,7 +1669,6 @@ function saveLift(){
 }
 editor.addEventListener("submit", ev => { ev.preventDefault(); saveLift(); });
 editor.addEventListener("click", ev => {
-  if (ev.target === editor) return editor.close();   /* clicked outside the window */
   const b = ev.target.closest("[data-ed]"), what = b?.dataset.ed, e = draft.ex && byId[draft.ex];
   if (what === "close" || (draft.ex && !e)) return editor.close();
   if (what === "day"){ const d = b.dataset.id, on = draft.days.includes(d); draft.days = on ? draft.days.filter(x => x !== d) : [...draft.days, d]; b.setAttribute("aria-pressed", !on); }
@@ -1681,6 +1683,14 @@ editor.addEventListener("click", ev => {
 const box = document.getElementById("backup"), picker = document.getElementById("picker");
 const BEFORE = KEY + "-before-restore";
 let view = {};   /* what the backup window is showing */
+/* A click beside a window closes it, but only if you pressed and let go out there. An empty spot inside belongs to the window,
+   and so does marking text and letting go outside. Otherwise what you typed would be gone. */
+[box, editor].forEach(win => {
+  const beside = ev => { const r = win.getBoundingClientRect(); return ev.target === win && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom); };
+  let pressed = false;
+  win.addEventListener("pointerdown", ev => { pressed = beside(ev); });
+  win.addEventListener("click", ev => { if (pressed && beside(ev)) win.close(); pressed = false; });
+});
 
 const backupDay = () => iso(new Date(state.lastBackup));
 const backupDue = () => state.sinceBackup > 0 &&
@@ -1788,7 +1798,6 @@ function earlierLog(){
 function switchBack(){ const old = earlierLog(); if (old) swapLog(old, "Switched back to your earlier log."); }
 
 box.addEventListener("click", ev => {
-  if (ev.target === box) return box.close();   /* clicked outside the window */
   const what = ev.target.closest("[data-do]")?.dataset.do;
   if (what === "save") backUp();
   if (what === "pick") picker.click();
@@ -2273,6 +2282,7 @@ document.querySelector(".rail").addEventListener("click", ev => {
 addEventListener("hashchange", () => {
   if (ui.fix || ui.weighFix) Object.assign(ui, blank());   /* leaving a screen drops a half-finished edit */
   if (here() !== "log") Object.assign(ui, {date:today(), badDate:null});   /* and Log is back on today the next time you open it */
+  if (here() !== "year"){ if (!ui.keepYear) ui.year = null; ui.keepYear = false; }   /* Year is back on this year too, unless you only went to look at one of its days */
   show();
 });
 /* Left open overnight: move "today" along. Open in two tabs: keep them the same. */
