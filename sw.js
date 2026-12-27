@@ -1,5 +1,5 @@
 /* Keeps a copy of the app on this device, so it opens with no signal. Only the app itself: never your log, your key or anything from GitHub's servers. */
-const COPY = "workout-app-6", EXTRAS = ["background.jpg", "icon-180.png", "icon-512.png", "app.webmanifest"];
+const COPY = "workout-app-7", EXTRAS = ["background.jpg", "icon-180.png", "icon-512.png", "app.webmanifest"];
 self.addEventListener("install", ev => {
   /* The page has to be there. The photo and icon are nice to have, so a missing one never stops the app from opening. */
   const get = (c, what) => c.add(new Request(what, {cache:"reload"}));
