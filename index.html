@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G9jfPbEIhGZ/iyttva4B2S/ohhyBTikIfX9ZIHPOamA='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S8KgDWmjLwx4HJ+T+siufdTZNQYkWpjow3QnZolBI/4='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -191,11 +191,17 @@ h1 em{font-style:normal;color:var(--accent)}
 .scroller{position:relative;flex:1;min-height:330px;margin:6px -10px 0;border-top:1px solid var(--line)}
 .scroller ul{position:absolute;inset:0;overflow-y:auto;padding:4px 10px 22px;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}
 .push{margin-left:auto}
+.head:has(.views){flex-wrap:wrap}
 .views{flex:none;display:flex;gap:2px;padding:3px;border-radius:11px;background:rgba(255,255,255,.10)}
 .views button{height:28px;padding:0 11px;border:0;border-radius:8px;background:none;color:var(--soft);font-size:12px;font-weight:600;cursor:pointer}
 .views button:hover{color:#fff}.views button[aria-pressed="true"]{background:var(--paper);color:var(--dark)}
 .views b{margin-left:2px;font-weight:700;color:var(--accent)}.views [aria-pressed="true"] b{color:inherit}
 .facts .link{padding:0;font-size:inherit}
+.stuck{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px}
+.acked{padding:7px 0}.acked .lb:last-child{grid-column:2 / -1}
+.stuck .lift-row{width:calc(100% + 10px);margin-right:0;grid-template-columns:minmax(0,1fr) auto}
+.pill.ack{height:34px;padding:0 14px;border-radius:17px;font-size:13px}.pill.ack:hover{background:rgba(255,255,255,.2)}
+.scroller .none{padding:14px 0 6px;color:var(--soft);font-size:15px}
 
 /* ---------- Day lists, goal track, totals, year grid ---------- */
 .names{margin:0 -8px}
@@ -220,12 +226,12 @@ select.field{appearance:none;padding-right:32px;text-overflow:ellipsis;cursor:po
 select.field option,select.field optgroup{background:#1b222b;color:#fff}
 .field:disabled{opacity:.45}
 .field::placeholder{color:var(--soft);font-weight:500}
-.reached li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;min-height:52px;border-top:1px solid var(--line)}
-.reached li:first-child{border-top:0}
-.reached b{display:block;font-weight:600;font-size:15px}
-.reached small{display:block;color:var(--soft);font-size:12px}
-.reached .lb{font-size:20px;letter-spacing:-.03em}
-.reached u{text-decoration:none;font:500 12px var(--sans);letter-spacing:0;color:var(--soft);margin-left:4px}
+.reached li,.acked{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;min-height:52px;border-top:1px solid var(--line)}
+.reached li:first-child,.acked:first-child{border-top:0}
+.reached b,.acked b{display:block;font-weight:600;font-size:15px}
+.reached small,.acked small{display:block;color:var(--soft);font-size:12px}
+.reached .lb,.acked .lb{font-size:20px;letter-spacing:-.03em}
+.reached u,.acked u{text-decoration:none;font:500 12px var(--sans);letter-spacing:0;color:var(--soft);margin-left:4px}
 .ends{display:flex;justify-content:space-between;color:var(--soft)}
 .rows li{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-top:1px solid var(--line)}
 .rows li:first-child{border-top:0;padding-top:0}
@@ -287,7 +293,7 @@ select.field option,select.field optgroup{background:#1b222b;color:#fff}
 .box .tickbox{display:flex;align-items:center;gap:10px;color:#fff}.tickbox input{width:18px;height:18px;margin:0;accent-color:var(--accent);flex:none}
 .box .tiny{margin-top:6px;font-size:13px}
 #editorname{outline:none}
-h1,h2,.note,.names span,.lift b,.who b,.reached b,.away span,#toast span,.bubble span{overflow-wrap:anywhere}   /* very long names wrap instead of running off the screen */
+h1,h2,.note,.names span,.lift b,.who b,.reached b,.acked b,.away span,#toast span,.bubble span{overflow-wrap:anywhere}   /* very long names wrap instead of running off the screen */
 .box .next{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
 .away li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid var(--line)}.away li:first-child{border-top:0}
 
@@ -385,10 +391,11 @@ h1,h2,.note,.names span,.lift b,.who b,.reached b,.away span,#toast span,.bubble
   .scroller{min-height:0}
   .scroller ul{position:static;overflow:visible;padding-bottom:4px;-webkit-mask-image:none;mask-image:none}
   .all{display:none}
-  .head:has(.views){flex-wrap:wrap}
   .views button{height:40px;padding:0 13px;font-size:14px}
+  .views:has(:nth-child(3)){width:100%}.views:has(:nth-child(3)) button{flex:auto;padding:0 6px}
   .lift-row{min-height:58px;grid-template-columns:minmax(0,1fr) 58px 70px;gap:12px}
-  .reached li{gap:12px;min-height:58px}
+  .reached li,.acked{gap:12px;min-height:58px}
+  .stuck{gap:10px}.stuck .lift-row{grid-template-columns:minmax(0,1fr) auto}.pill.ack{height:44px;padding:0 13px;border-radius:22px;font-size:14px}
 
   /* The calendar swipes sideways and opens on today. The day you tap is described under it. */
   .year-scroll{overflow-x:auto;margin:0 -16px;padding:4px 16px;scrollbar-width:none}
@@ -408,6 +415,7 @@ h1,h2,.note,.names span,.lift b,.who b,.reached b,.away span,#toast span,.bubble
   .toast span{flex:1}.toast .x{width:40px;padding:0;margin:0 -6px 0 -10px}
 }
 @media (max-width:350px){ .card{padding:14px 12px}.week{gap:3px} }
+@media (max-width:360px){ .stuck{grid-template-columns:minmax(0,1fr);gap:0}.pill.ack{justify-self:end;margin-bottom:10px}.views:has(:nth-child(3)) button{padding:0 3px;font-size:13px} }
 /* A phone on its side keeps the left rail, clear of the camera cutout */
 @media (max-height:480px) and (min-width:721px){
   .badge{display:none}
@@ -544,6 +552,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
    goals:    your target weights
    body:     your weigh-ins
    lifts:    exercises you renamed, added or took off your list
+   acks:     stuck lifts you acknowledged: at which weight, unchanged since when, and the day you did
    gone:     what you deleted, so it stays deleted on every device
    lastBackup, sinceBackup: when you last backed up, and changes since    */
 const KEY = "workout-tracker";
@@ -553,7 +562,7 @@ let state, saving = true;
    Every entry has its own number and the time it was last changed ("at"). Deleting one leaves a note in state.gone.
    Combining two logs keeps, entry by entry, whichever change is newest. A device that's missing things can never erase
    them: only a delete you made does that. */
-const LISTS = {weights:["ex", "date", "weight"], sessions:["date", "day"], goals:["ex", "target", "from", "set"], body:["date", "weight"], lifts:["ex", "name", "kind", "days", "muscles", "off"]};   /* lifts go last: they look at what happened to the weights */
+const LISTS = {weights:["ex", "date", "weight"], sessions:["date", "day"], goals:["ex", "target", "from", "set"], body:["date", "weight"], acks:["ex", "weight", "since", "on"], lifts:["ex", "name", "kind", "days", "muscles", "off"]};   /* lifts go last: they look at what happened to the weights */
 const kinds = Object.keys(LISTS);
 const alike = (kind, a, b) => LISTS[kind].every(f => a[f] === b[f]);
 /* Numbers come from the clock plus a bit of luck, so two devices never hand out the same one */
@@ -618,7 +627,7 @@ function combine(mine, theirs, base = {}, sent = {}){
       const winner = first ? x : y, loser = first ? y : x;
       if (winner) kept.set(id, winner);
       const known = base[id] ?? -1;
-      if (xAt > known && yAt > known && yAt !== sent[id] && (!x !== !y || (x && !alike(kind, x, y)))) clashes.push({kind, kept:winner || null, other:loser || null});
+      if (kind !== "acks" && xAt > known && yAt > known && yAt !== sent[id] && (!x !== !y || (x && !alike(kind, x, y)))) clashes.push({kind, kept:winner || null, other:loser || null});
     });
     /* The same thing entered on both devices while they were apart. Exact copies become one first, and only then does the newest win. */
     if (kind === "weights" || kind === "goals"){
@@ -634,9 +643,10 @@ function combine(mine, theirs, base = {}, sent = {}){
     else if (kind !== "lifts") {
       const spots = new Map();
       [...kept.values()].sort((p, q) => p.id - q.id).forEach(x => {
-        const spot = kind === "body" ? x.date : x.date + x.day, other = spots.get(spot);
+        const spot = kind === "body" ? x.date : kind === "acks" ? x.ex + x.since : x.date + x.day,   /* acks: the same stretch acknowledged on both devices is one */
+              other = spots.get(spot);
         if (!other) return spots.set(spot, x);
-        const [win, lose] = kind === "sessions" || wins(other, x) ? [other, x] : [x, other];
+        const [win, lose] = kind !== "body" || wins(other, x) ? [other, x] : [x, other];
         spots.set(spot, win); drop(lose);
         if (kind === "body" && x.weight !== other.weight) clashes.push({kind, kept:win, other:lose});
       });
@@ -678,11 +688,12 @@ function load(){
       state = null;
     }
   }
-  state = state || {version:1, weights:[], sessions:[], goals:[], body:[], lifts:[]};
+  state = state || {version:1, weights:[], sessions:[], goals:[], body:[], acks:[], lifts:[]};
   if (state.sinceBackup === undefined) state.sinceBackup = state.sessions.length + Math.max(0, state.weights.length - seed.exercises.filter(e => needsWeight(e.id)).length);
   if (state.lastBackup === undefined) state.lastBackup = null;
   if (!Array.isArray(state.goals)) state.goals = [];
   if (!Array.isArray(state.lifts)) state.lifts = [];
+  if (!Array.isArray(state.acks)) state.acks = [];
   if (!Array.isArray(state.body)) state.body = [];
   if (!state.gone) state.gone = {};
   if (!state.weights.length) return;   /* nothing here yet: the first screen takes over */
@@ -711,7 +722,7 @@ const tick = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 
 /* ---------- Log screen ---------- */
 /* What's on screen right now but not saved yet */
 const blank = () => ({typed:null, when:null, fix:null, aim:null, aimEx:null, weigh:null, weighDate:null, weighFix:null, badDate:null});
-const ui = {date:today(), ex:"bench", open:false, lift:"bench", stuck:false, goal:null, year:null, weighOpen:false, ...blank()};
+const ui = {date:today(), ex:"bench", open:false, lift:"bench", lifts:"top", goal:null, year:null, weighOpen:false, ...blank()};
 
 function checkIn(){
   const now = today(), end = ui.date > shift(now, -7) ? now : ui.date, bad = ui.badDate;   /* bad: what's in the date box can't be used */
@@ -808,26 +819,51 @@ function trend(e, from){
 /* The last time the number really changed. The same weight on a second date isn't a change. */
 const lastMove = list => list.findLast((w, i) => i && w.weight !== list[i - 1].weight);
 const standing = e => lastMove(weightsOf(e.id)) ? `Back to ${weightNow(e.id)} lb` : "Starting weight";   /* for lifts with no gain or loss overall */
-function liftRow(e, stuck){
+function liftRow(e){
   const from = tracked.map(t => weightsOf(t.id)[0].date).sort()[0], {lb, share} = gain(e);
   const change = lb ? `${moved(e, lb)} (${Math.max(1, Math.round(Math.abs(share) * 100))}%)` : standing(e), extra = label(e);
-  const small = stuck ? `${plural(stuck.weeks, "week")}, ${plural(stuck.trained, "session")}${e !== bench && extra ? `, ${extra.toLowerCase()}` : ""}` : e === bench ? (lb ? `${extra}, ${change.toLowerCase()}` : extra) : change + (extra ? `, ${extra.toLowerCase()}` : "");
+  const small = e === bench ? (lb ? `${extra}, ${change.toLowerCase()}` : extra) : change + (extra ? `, ${extra.toLowerCase()}` : "");
   return `<button class="lift-row" data-lift="${e.id}" data-key="l${e.id}" aria-pressed="${ui.lift === e.id}"><span class="who"><b>${e.name}</b><small>${small}</small></span>${trend(e, from)}<span class="lb">${weightNow(e.id)}<u>lb</u></span></button>`;
 }
 
 /* Stuck: the same weight for 8 weeks or more, even though you kept training it. Any real change of weight restarts the clock.
-   Worked out from the log every time, nothing extra is saved. */
+   Worked out from the log every time. Only what you acknowledged is saved. */
 const STUCK = {weeks:8, sessions:6};
+const sameSince = e => { const list = weightsOf(e.id); return (lastMove(list) ?? list[0]).date; };
 function stuckAt(e){
-  const list = weightsOf(e.id), since = (lastMove(list) ?? list[0]).date, weeks = Math.floor(daysBetween(since, today()) / 7);
+  const since = sameSince(e), weeks = Math.floor(daysBetween(since, today()) / 7);
   if (weeks < STUCK.weeks) return null;
   /* Days trained since then. The bench PR isn't in any day, so every session counts for it. */
   const trained = new Set(state.sessions.filter(s => s.date > since && s.date <= today() && (e === bench || e.days.includes(s.day))).map(s => s.date)).size;
   return trained < STUCK.sessions ? null : {e, since, weeks, trained};
 }
-const stuckLifts = () => tracked.map(stuckAt).filter(Boolean).sort((a, b) => a.since < b.since ? -1 : a.since > b.since ? 1 : 0);   /* longest first */
-/* The switch in the lifts card. It's only there when something is stuck. */
-const liftViews = (count, on) => `<div class="views" role="group" aria-label="Which lifts to show"><button data-view="top" data-key="vtop" aria-pressed="${!on}">Improved</button><button data-view="stuck" data-key="vstuck" aria-pressed="${on}">Stuck <b>${count}</b></button></div>`;
+/* Acknowledging counts for this one stretch at the same weight, not for the lift. A real change of weight starts a new stretch, and that one can get stuck again.
+   The second half is for when you move the date of the entry it started with. */
+const covers = (a, e) => a.ex === e.id && (sameSince(e) <= a.since || (sameSince(e) < a.on && weightNow(e.id) === a.weight));
+const acked = e => state.acks.some(a => covers(a, e));
+const stuckLifts = () => tracked.map(stuckAt).filter(x => x && !acked(x.e)).sort((a, b) => a.since < b.since ? -1 : a.since > b.since ? 1 : 0);   /* longest first */
+const ackList = () => state.acks.filter(a => byId[a.ex]?.tracked).sort((a, b) => a.on < b.on ? 1 : a.on > b.on ? -1 : b.id - a.id);   /* newest first */
+function acknowledge(e){
+  const x = stuckAt(e);
+  if (!x || acked(e)) return refresh();   /* your other device was faster */
+  change(() => { state.acks.push({id:newId(), ex:e.id, weight:weightNow(e.id), since:x.since, on:today()}); }, `${e.name} acknowledged until the weight changes.`);
+}
+function takeBackAck(e){
+  if (!acked(e)) return refresh();
+  change(() => { state.acks = state.acks.filter(a => !covers(a, e)); }, `${e.name}: acknowledgment taken back.`);
+}
+const together = (n, word) => plural(n, word).replace(" ", "\u00a0");   /* "8 weeks" never splits over two lines */
+/* A stuck lift: its name and how long, the weight, and the button. Clicking the rest of the row opens its chart, like in the other list. */
+function stuckRow({e, weeks, trained}){
+  const extra = e === bench ? "" : label(e);
+  return `<li class="stuck"><button class="lift-row" data-lift="${e.id}" data-key="l${e.id}" aria-pressed="${ui.lift === e.id}"><span class="who"><b>${e.name}</b><small>Unchanged for ${together(weeks, "week")}, ${together(trained, "session")}${extra ? `, ${extra.toLowerCase()}` : ""}</small></span><span class="lb">${weightNow(e.id)}<u>lb</u></span></button><button class="pill ack" data-ack="${e.id}" data-key="a${e.id}" aria-label="Acknowledge ${e.name}">Acknowledge</button></li>`;
+}
+function ackRow(a){
+  const e = byId[a.ex], still = covers(a, e);
+  return `<li class="acked"><div><b>${e.name}</b><small>Acknowledged ${spoken(a.on)}, after ${together(Math.floor(daysBetween(a.since, a.on) / 7), "week")}${still ? "" : `. Now ${weightNow(e.id)}\u00a0lb`}</small></div><span class="lb">${still ? weightNow(e.id) : a.weight}<u>lb</u></span>${still ? `<button class="link" data-unack="${e.id}" data-key="u${a.id}" aria-label="Take back acknowledging ${e.name}">Take back</button>` : ""}</li>`;
+}
+/* The switch in the lifts card. It's only there when something is stuck or acknowledged. */
+const liftViews = (on, count, known) => `<div class="views" role="group" aria-label="Which lifts to show">${[["top", "Improved"], ["stuck", `Stuck${count ? ` <b>${count}</b>` : ""}`], ...(known ? [["acked", "Acknowledged"]] : [])].map(([id, text]) => `<button data-view="${id}" data-key="v${id}" aria-pressed="${on === id}">${text}</button>`).join("")}</div>`;
 
 /* Round numbers up the side, dates along the bottom */
 function weightTicks(low, high, least){
@@ -1211,11 +1247,13 @@ const screens = {
     const ups = increases().length, risen = tracked.filter(e => gain(e).lb > 0).length, last = sessions().at(-1);
     const others = tracked.filter(e => e !== bench).sort((a, b) => gain(b).share - gain(a).share);   /* ties stay in the order of your notes */
     const lift = byId[ui.lift], list = weightsOf(lift.id), total = gain(lift).lb;
-    const stuck = stuckLifts(), onStuck = ui.stuck && stuck.length > 0, still = stuck.find(x => x.e === lift);
+    const stuck = stuckLifts(), known = ackList(), some = stuck.length + known.length > 0, still = stuckAt(lift);
+    if (ui.lifts === "acked" && !known.length) ui.lifts = "stuck";   /* you took back the last one */
+    const shown = some ? ui.lifts : "top";
     const about = [label(lift), lastMove(list)
       ? `Started at ${list[0].weight} on ${nice(list[0].date)}. Last change ${spoken(lastMove(list).date)}`
       : list.length > 1 ? `Same weight since ${nice(list[0].date)}`
-      : `Starting weight, saved ${spoken(list[0].date)}`, still && `${still.weeks} weeks at this weight`].filter(Boolean).join(". ") + ".";
+      : `Starting weight, saved ${spoken(list[0].date)}`, still && `${still.weeks} weeks at this weight${acked(lift) ? ", acknowledged" : ""}`].filter(Boolean).join(". ") + ".";
     return {
       name: "Progress",
       fill: true,
@@ -1229,9 +1267,12 @@ const screens = {
            <div class="chart"></div>
            ${list.some(w => w.id === ui.fix) ? `<div class="edit">${weightForm()}</div>`
              : `<div class="foot"><span class="dot"></span>${chartTip(list)}<button class="link push" data-entries="${lift.id}" data-key="entries">Log a change or see every entry</button></div>`}`) +
-        card("c5", onStuck ? "Stuck lifts" : "Top lifts", stuck.length ? liftViews(stuck.length, onStuck) : "Most improved first", onStuck
-          ? `<div class="scroller"><ul data-scroll="stuck">${stuck.map(x => `<li>${liftRow(x.e, x)}</li>`).join("")}</ul></div>
-           <div class="foot plain"><span class="dot"></span>Same weight for ${STUCK.weeks} weeks or more, trained at least ${STUCK.sessions} times since.</div>`
+        card("c5", {top:"Top lifts", stuck:"Stuck lifts", acked:"Acknowledged"}[shown], some ? liftViews(shown, stuck.length, known.length) : "Most improved first", shown === "stuck"
+          ? `<div class="scroller"><ul data-scroll="stuck">${stuck.map(stuckRow).join("") || `<li class="none">Nothing is stuck right now.</li>`}</ul></div>
+           <div class="foot plain"><span class="dot"></span>Same weight for ${STUCK.weeks} weeks and ${STUCK.sessions} sessions or more. If that's fine, like a machine at its max, acknowledge it.</div>`
+          : shown === "acked"
+          ? `<div class="scroller"><ul data-scroll="acked">${known.map(ackRow).join("")}</ul></div>
+           <div class="foot plain"><span class="dot"></span>These are only flagged again if they get stuck at a new weight.</div>`
           : `${liftRow(bench)}<div class="scroller"><ul data-scroll="lifts">${others.map(e => `<li>${liftRow(e)}</li>`).join("")}</ul></div>
            <div class="foot"><span class="dot"></span>Your log<span class="push all">Scroll for all ${tracked.length}</span></div>`)
     };
@@ -1498,9 +1539,11 @@ stage.addEventListener("click", ev => {
   if (d.lift){ if (ui.fix) Object.assign(ui, blank()); ui.lift = d.lift; refresh(); if (matchMedia("(max-width:720px)").matches) stage.querySelector(".card").scrollIntoView({block:"start", behavior:calm.matches ? "auto" : "smooth"}); }
   else if (d.view){
     const jump = b.closest(".facts") && matchMedia("(max-width:720px)").matches;   /* the list is further down on a phone */
-    ui.stuck = d.view === "stuck"; refresh();
+    ui.lifts = d.view; refresh();
     if (jump) stage.querySelector(".views").closest(".card").scrollIntoView({block:"start", behavior:calm.matches ? "auto" : "smooth"});
   }
+  else if (d.ack) acknowledge(byId[d.ack]);
+  else if (d.unack) takeBackAck(byId[d.unack]);
   else if (d.entries){ Object.assign(ui, blank(), {ex:d.entries, open:true}); location.hash = "log"; }
   else if (d.year){ ui.year = Number(d.year); refresh(); placeYear(); stage.querySelectorAll("[data-count]").forEach(el => countUp(el, 0)); }
   else if (d.wfix){ Object.assign(ui, blank(), {weighFix:Number(d.wfix)}); refresh(); const box = stage.querySelector("[data-weigh]"); box.focus(); box.select(); }
@@ -1655,7 +1698,7 @@ function drawBox(){
   const {done, error, file, earlier} = view;   /* earlier: it's the log from before the last restore, not a file */
   if (file){
     const row = (name, get) => `<li><span>${name}</span><b>${get(state)}</b><b>${get(file)}</b></li>`;
-    const less = file.sessions.length < state.sessions.length || file.weights.length < state.weights.length || file.goals.length < state.goals.length || file.body.length < state.body.length || file.lifts.length < state.lifts.length || (state.weights.length > 0 && newest(file) < newest(state));
+    const less = file.sessions.length < state.sessions.length || file.weights.length < state.weights.length || file.goals.length < state.goals.length || file.body.length < state.body.length || file.lifts.length < state.lifts.length || file.acks.length < state.acks.length || (state.weights.length > 0 && newest(file) < newest(state));
     box.innerHTML = `<h2>${earlier ? "Switch back to your earlier log?" : state.weights.length ? "Replace your log with this backup?" : "Bring in this backup?"}</h2>
       <ul class="compare"><li><span></span><em>Right now</em><em>${earlier ? "Earlier log" : "In the file"}</em></li>
         ${row("Sessions", s => s.sessions.length)}${row("Saved weights", s => s.weights.length)}${row("Goals", s => s.goals.length)}${row("Weigh-ins", s => s.body.length)}${row("Newest entry", s => newest(s) ? nice(newest(s)) : "–")}</ul>
@@ -1703,10 +1746,11 @@ function readBackup(text){
   if (!f || f.app !== KEY || !f.data || !Array.isArray(f.data.weights) || !Array.isArray(f.data.sessions)) throw new Error("That isn't a workout backup file.");
   if (f.version !== 1) throw new Error("That backup came from a newer version of this tracker.");
   const realDate = d => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) && iso(toDate(d)) === d;
-  const goals = f.data.goals ?? [], body = f.data.body ?? [], lifts = f.data.lifts ?? [], lb = n => typeof n === "number" && n >= 0 && n <= 2000;   /* older backups don't have these */
+  const goals = f.data.goals ?? [], body = f.data.body ?? [], lifts = f.data.lifts ?? [], acks = f.data.acks ?? [], lb = n => typeof n === "number" && n >= 0 && n <= 2000;   /* older backups don't have these */
   const fine = Array.isArray(body) && body.every(w => w && Number.isInteger(w.id) && realDate(w.date) && lb(w.weight))
     && Array.isArray(goals) && goals.every(g => g && Number.isInteger(g.id) && typeof g.ex === "string" && /^[a-z0-9]+$/.test(g.ex) && realDate(g.set) && lb(g.target) && lb(g.from))
     && Array.isArray(lifts) && lifts.every(fineLift)
+    && Array.isArray(acks) && acks.every(a => a && Number.isInteger(a.id) && typeof a.ex === "string" && /^[a-z0-9]+$/.test(a.ex) && lb(a.weight) && realDate(a.since) && realDate(a.on))
     && [...f.data.weights, ...goals].every(x => !/^my\d/.test(x?.ex) || lifts.some(l => l.ex === x.ex))   /* a lift you added needs its name */
     && f.data.weights.some(w => w?.ex === "bench") && !isNaN(new Date(f.savedAt))
     && f.data.weights.every(w => w && Number.isInteger(w.id) && typeof w.ex === "string" && /^[a-z0-9]+$/.test(w.ex) && realDate(w.date) && typeof w.weight === "number" && w.weight >= 0 && w.weight <= 2000)
@@ -1717,7 +1761,8 @@ function readBackup(text){
   const aims = goals.map(({id, ex, target, from, set}) => ({id, ex, target, from, set}));
   const weighed = body.map(({id, date, weight}) => ({id, date, weight}));
   const own = lifts.map(({id, ex, name, kind, days, muscles, off}) => ({id, ex, name, kind, days, muscles, off}));
-  return {version:1, weights, sessions:list, goals:aims, body:weighed, lifts:own, bodyStarted:true,
+  const noticed = acks.map(({id, ex, weight, since, on}) => ({id, ex, weight, since, on}));
+  return {version:1, weights, sessions:list, goals:aims, body:weighed, acks:noticed, lifts:own, bodyStarted:true,
     lastBackup:new Date(f.savedAt).toISOString(), sinceBackup:0};
 }
 
@@ -1736,7 +1781,7 @@ function swapLog(next, message){
 }
 function earlierLog(){
   let old = null; try { old = JSON.parse(localStorage.getItem(BEFORE)); } catch {}
-  return old?.weights?.length ? {...old, goals:old.goals || [], body:old.body || [], lifts:old.lifts || []} : null;
+  return old?.weights?.length ? {...old, goals:old.goals || [], body:old.body || [], acks:old.acks || [], lifts:old.lifts || []} : null;
 }
 function switchBack(){ const old = earlierLog(); if (old) swapLog(old, "Switched back to your earlier log."); }
 
@@ -1864,13 +1909,13 @@ const waiting = () => { const {base = {}} = record() || {}; return state.weights
 /* The app can be open in two tabs. If the other one saved something since this one last looked, combine the two,
    so neither tab ever writes over the other. "known" is what was saved the last time this tab looked. */
 let known = null;
-const emptyLog = {weights:[], sessions:[], goals:[], body:[], lifts:[], gone:{}};
+const emptyLog = {weights:[], sessions:[], goals:[], body:[], acks:[], lifts:[], gone:{}};
 function gather(){
   let raw = null, other = null;
   try { raw = localStorage.getItem(KEY); } catch {}
   if (!raw || raw === known) return;
   try { other = JSON.parse(raw); } catch {}
-  if (!other || !kinds.every(k => k === "lifts" || Array.isArray(other[k]))) return;
+  if (!other || !kinds.every(k => k === "lifts" || k === "acks" || Array.isArray(other[k]))) return;
   const {log} = combine(copyLog(state), copyLog(other), {}, {});
   kinds.forEach(k => { state[k] = log[k]; });
   state.gone = log.gone; known = raw;
