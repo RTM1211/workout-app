@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OystmpNX7IwG0fG90bawIzUpWHjtUyvilzaY8GNhVGI='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G9jfPbEIhGZ/iyttva4B2S/ohhyBTikIfX9ZIHPOamA='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1639,7 +1639,7 @@ let view = {};   /* what the backup window is showing */
 
 const backupDay = () => iso(new Date(state.lastBackup));
 const backupDue = () => state.sinceBackup > 0 &&
-  (!state.lastBackup || daysBetween(backupDay(), today()) >= 7);
+  (!state.lastBackup || daysBetween(backupDay(), today()) >= 30);   /* about once a month is enough: the log is also on GitHub and on both devices */
 const newest = s => [...s.weights, ...s.sessions, ...s.body].map(x => x.date).sort().at(-1);
 
 /* The small reminder: the line at the bottom of every screen, and a dot on the sidebar icon */
