@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NGQ2p3g2nFRsvh4wyxpHYdZqeASM7kldXhUEgp0fDIw='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7hzEv1Xb6Tp5ascTkArcC2hHnm3Na/iuvyIYDQ823Hs='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -137,6 +137,8 @@ h1 em{font-style:normal;color:var(--accent)}
 .toast.low{top:auto;bottom:26px}
 .toast.up{opacity:1;visibility:visible;transform:none}
 .toast button{height:30px;padding:0 14px;border:0;border-radius:15px;background:var(--dark);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.toast .x{flex:none;display:grid;place-items:center;width:30px;padding:0;margin-left:-8px;background:none;color:var(--dark)}.toast .x:hover{background:rgba(20,23,26,.1)}
+.toast .x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .alarm{margin-bottom:16px;padding:12px 18px;border-radius:16px;background:#f0c05a;color:var(--dark);font-weight:600}
 
 /* ---------- Empty chart frame: only the real starting point ---------- */
@@ -395,6 +397,7 @@ h1,h2,.note,.names span,.lift b,.who b,.reached b,.away span,#toast span,.bubble
   .toast,.toast.low{left:14px;right:14px;top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom) - 12px) + 74px);justify-content:space-between;transform:translateY(10px)}
   .toast.up{transform:none}
   .toast button{height:40px;padding:0 18px;border-radius:20px;font-size:15px}
+  .toast span{flex:1}.toast .x{width:40px;padding:0;margin:0 -6px 0 -10px}
 }
 @media (max-width:350px){ .card{padding:14px 12px}.week{gap:3px} }
 /* A phone on its side keeps the left rail, clear of the camera cutout */
@@ -1368,13 +1371,14 @@ const toastBox = document.getElementById("toast");
 let toastTimer, undo = null;
 function say(message, how){
   undo = how;
-  toastBox.innerHTML = `<span>${message}</span>${how ? "<button data-undo>Undo</button>" : ""}`;
+  toastBox.innerHTML = `<span>${message}</span>${how ? "<button data-undo>Undo</button>" : ""}<button class="x" data-x aria-label="Close this message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`;
   toastBox.classList.remove("low"); toastBox.classList.add("up");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(closeToast, 8000);
 }
 function closeToast(){ toastBox.classList.remove("up"); undo = null; }
 toastBox.addEventListener("click", ev => {
+  if (ev.target.closest("[data-x]")) return closeToast();   /* only hides the message, what you logged stays */
   if (!ev.target.closest("[data-undo]") || !undo) return;
   const how = undo;
   closeToast(); how();
