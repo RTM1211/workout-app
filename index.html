@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QCwO7UgSzIfMDnojnIIn3mUPFQ5L4oVwSkSQ0iRDZdI='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Lz43Z2wEm0U5cpEZPHWv8rUPtYSW0GdyVO3Djnp7tfs='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -348,6 +348,7 @@ h1,h2,.note,.names span,.lift b,.who b,.reached b,.away span,#toast span,.bubble
   .c3,.c4{grid-column:span 12}
   .big{font-size:72px}.mid{font-size:46px}.now{font-size:40px}
   .foot{flex-wrap:wrap}
+  .foot.plain{flex-wrap:nowrap}   /* a dot and one sentence: a long sentence wraps next to the dot, not under it */
   .dot{flex:none}
   .link{position:relative;font-size:14px}
   .link::after{content:"";position:absolute;inset:-12px -5px}
@@ -412,6 +413,7 @@ h1,h2,.note,.names span,.lift b,.who b,.reached b,.away span,#toast span,.bubble
   .badge{display:none}
   .rail{left:max(14px,env(safe-area-inset-left));top:8px;bottom:8px;gap:2px;padding:8px 0}
   main{padding-left:calc(90px + max(14px,env(safe-area-inset-left)));padding-right:max(26px,env(safe-area-inset-right))}
+  .toast{right:max(26px,env(safe-area-inset-right));max-width:calc(100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right))}
 }
 /* Fingers instead of a mouse */
 @media (hover:none) and (pointer:coarse){
@@ -703,7 +705,7 @@ const card = (size, title, side, body) =>
   `<section class="card ${size}"><div class="head"><h2>${title}</h2>${!side ? "" : side[0] === "<" ? side : `<span class="tag">${side}</span>`}</div>${body}</section>`;
 const number = (value, size = "") =>
   `<div class="big ${size}"><span data-count="${value}">${value}</span><span class="unit">lb</span></div>`;
-const source = text => `<div class="foot"><span class="dot"></span>${text}</div>`;
+const source = text => `<div class="foot plain"><span class="dot"></span>${text}</div>`;
 const tick = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg>`;
 
 /* ---------- Log screen ---------- */
@@ -1229,7 +1231,7 @@ const screens = {
              : `<div class="foot"><span class="dot"></span>${chartTip(list)}<button class="link push" data-entries="${lift.id}" data-key="entries">Log a change or see every entry</button></div>`}`) +
         card("c5", onStuck ? "Stuck lifts" : "Top lifts", stuck.length ? liftViews(stuck.length, onStuck) : "Most improved first", onStuck
           ? `<div class="scroller"><ul data-scroll="stuck">${stuck.map(x => `<li>${liftRow(x.e, x)}</li>`).join("")}</ul></div>
-           <div class="foot"><span class="dot"></span>Same weight for ${STUCK.weeks} weeks or more, trained at least ${STUCK.sessions} times since.</div>`
+           <div class="foot plain"><span class="dot"></span>Same weight for ${STUCK.weeks} weeks or more, trained at least ${STUCK.sessions} times since.</div>`
           : `${liftRow(bench)}<div class="scroller"><ul data-scroll="lifts">${others.map(e => `<li>${liftRow(e)}</li>`).join("")}</ul></div>
            <div class="foot"><span class="dot"></span>Your log<span class="push all">Scroll for all ${tracked.length}</span></div>`)
     };
@@ -1326,11 +1328,15 @@ const layout = s =>
    <ul class="facts">${s.facts.map(f => `<li>${f}</li>`).join("")}</ul></header>
    <div class="grid${s.fill ? " fill" : ""}${s.rows ? " " + s.rows : ""}">${s.cards}</div>`;
 
+/* The first look after midnight moves Log to the new day too, unless you'd picked another one */
+function newDay(){ const now = today(); if (now === drawnOn) return false; if (ui.date === drawnOn) ui.date = now; drawnOn = now; return true; }
+
 /* Opening a screen: draws everything with the entrance motion */
 function show(){
   if (!state.weights.length){ stage.dataset.on = ""; return welcome(); }
+  newDay();
   const id = here(), s = screens[id]();
-  drawnOn = today(); stage.dataset.on = id;
+  stage.dataset.on = id;
   stage.innerHTML = layout(s);
   stage.querySelectorAll(".card").forEach((c, i) => c.style.setProperty("--i", i + 1));
   document.querySelectorAll(".rail button").forEach(b =>
@@ -1463,6 +1469,15 @@ function removeWeight(id){
 }
 
 /* ---------- Taps and typing on the Log screen ---------- */
+/* A double-click counts as one click, everywhere. Otherwise its second half takes back the first, or deletes the next entry,
+   which just moved up under the mouse. The year arrows and calendar days take every click: those only show something. */
+let lastClick = {at:-1e4, x:0, y:0};
+document.addEventListener("click", ev => {
+  const again = ev.isTrusted && ev.timeStamp - lastClick.at < 400 && Math.hypot(ev.clientX - lastClick.x, ev.clientY - lastClick.y) < 24;
+  if (again && ev.target.closest("input,select")) return;   /* a click on a label also clicks its box */
+  lastClick = {at:ev.timeStamp, x:ev.clientX, y:ev.clientY};
+  if (again && !ev.target.closest("[data-year],[data-day]")){ ev.stopPropagation(); ev.preventDefault(); }
+}, true);
 const toAim = () => { const box = stage.querySelector("[data-aim]"); box.focus({preventScroll:true}); box.select(); box.closest(".card").scrollIntoView({block:"nearest", behavior:calm.matches ? "auto" : "smooth"}); };
 stage.addEventListener("click", ev => {
   /* Clicking the weight box picks up the whole old number, so typing replaces it */
@@ -1635,15 +1650,15 @@ function drawReminder(){
 }
 
 function drawBox(){
-  const {done, error, file} = view;
+  const {done, error, file, earlier} = view;   /* earlier: it's the log from before the last restore, not a file */
   if (file){
     const row = (name, get) => `<li><span>${name}</span><b>${get(state)}</b><b>${get(file)}</b></li>`;
     const less = file.sessions.length < state.sessions.length || file.weights.length < state.weights.length || file.goals.length < state.goals.length || file.body.length < state.body.length || file.lifts.length < state.lifts.length || (state.weights.length > 0 && newest(file) < newest(state));
-    box.innerHTML = `<h2>${state.weights.length ? "Replace your log with this backup?" : "Bring in this backup?"}</h2>
-      <ul class="compare"><li><span></span><em>Right now</em><em>In the file</em></li>
+    box.innerHTML = `<h2>${earlier ? "Switch back to your earlier log?" : state.weights.length ? "Replace your log with this backup?" : "Bring in this backup?"}</h2>
+      <ul class="compare"><li><span></span><em>Right now</em><em>${earlier ? "Earlier log" : "In the file"}</em></li>
         ${row("Sessions", s => s.sessions.length)}${row("Saved weights", s => s.weights.length)}${row("Goals", s => s.goals.length)}${row("Weigh-ins", s => s.body.length)}${row("Newest entry", s => newest(s) ? nice(newest(s)) : "–")}</ul>
-      <p class="${less ? "warn" : ""}">${!state.weights.length ? "There's no log on this device yet, so nothing gets replaced.</p>" : `${less ? "Careful: this file is missing things your log has right now." : "Everything in your log gets swapped for what's in the file."} ${record()?.lock ? "Your other device changes too. " : ""}You can switch back afterwards.</p>`}
-      <div class="pills"><button class="pill main" data-do="restore">${state.weights.length ? "Replace my log" : "Bring it in"}</button><button class="pill" data-do="back">Cancel</button></div>`;
+      <p class="${less ? "warn" : ""}">${!state.weights.length ? "There's no log on this device yet, so nothing gets replaced.</p>" : `${less ? `Careful: ${earlier ? "that log" : "this file"} is missing things your log has right now.` : `Everything in your log gets swapped for what's in the ${earlier ? "earlier one" : "file"}.`} ${record()?.lock ? "Your other device changes too. " : ""}You can switch back afterwards.</p>`}
+      <div class="pills"><button class="pill main" data-do="restore">${earlier ? "Switch back" : state.weights.length ? "Replace my log" : "Bring it in"}</button><button class="pill" data-do="back">Cancel</button></div>`;
     return;
   }
   if (view.bring){
@@ -1717,10 +1732,11 @@ function swapLog(next, message){
   box.close(); show(); queueSync(1500); drawSync();
   say(message + notSent(), none ? null : switchBack);
 }
-function switchBack(){
+function earlierLog(){
   let old = null; try { old = JSON.parse(localStorage.getItem(BEFORE)); } catch {}
-  if (old?.weights?.length) swapLog(old, "Switched back to your earlier log.");
+  return old?.weights?.length ? {...old, goals:old.goals || [], body:old.body || [], lifts:old.lifts || []} : null;
 }
+function switchBack(){ const old = earlierLog(); if (old) swapLog(old, "Switched back to your earlier log."); }
 
 box.addEventListener("click", ev => {
   if (ev.target === box) return box.close();   /* clicked outside the window */
@@ -1729,8 +1745,9 @@ box.addEventListener("click", ev => {
   if (what === "pick") picker.click();
   if (what === "back"){ view = {}; if (state.weights.length) drawBox(); else box.close(); }
   if (what === "close") box.close();
-  if (what === "switch") switchBack();
-  if (what === "restore") swapLog(view.file, `Restored: ${plural(view.file.sessions.length, "session")}, ${plural(view.file.weights.length, "saved weight")}.`);
+  if (what === "switch"){ const old = earlierLog(); view = old ? {file:old, earlier:true} : {}; drawBox(); }   /* look before you switch: it may be months old */
+  if (what === "restore" && view.earlier) switchBack();
+  else if (what === "restore") swapLog(view.file, `Restored: ${plural(view.file.sessions.length, "session")}, ${plural(view.file.weights.length, "saved weight")}.`);
 });
 picker.addEventListener("change", async () => {
   const f = picker.files[0];
@@ -1795,11 +1812,13 @@ async function ask(path, options = {}){
   if (res.status >= 500) throw trouble("retry", "GitHub is having trouble.");
   return res;
 }
+/* Reads GitHub's answer. The signal can still drop halfway through it, and that's a lost connection, not a broken log. */
+const answer = res => res.json().catch(() => { throw trouble("retry", "No connection to GitHub."); });
 /* Is the private space there, and really private? */
 async function checkSpace(){
   const res = await ask("");
   if (!res.ok) throw trouble("stop", "GitHub can't find that private space, or your key isn't allowed to open it.");
-  if ((await res.json()).private !== true) throw trouble("stop", "That space is public, so anyone could open it. Make it private on GitHub first.");
+  if ((await answer(res)).private !== true) throw trouble("stop", "That space is public, so anyone could open it. Make it private on GitHub first.");
 }
 /* The scrambled file as it is on GitHub, or null if there isn't one yet */
 async function fetchFile(){
@@ -1807,8 +1826,9 @@ async function fetchFile(){
   if (res.status === 404){ await checkSpace(); return null; }
   if (!res.ok) throw trouble("stop", "GitHub wouldn't open your log file.");
   const wrong = trouble("stop", `The file ${FILE} on GitHub isn't a log from this app. Nothing was changed.`);
+  const got = await answer(res);
   let file, sha;
-  try { const got = await res.json(); sha = got.sha; file = JSON.parse(dec.decode(from64(got.content.replace(/\s/g, "")))); } catch { throw wrong; }
+  try { sha = got.sha; file = JSON.parse(dec.decode(from64(got.content.replace(/\s/g, "")))); } catch { throw wrong; }
   if (file?.app !== KEY || typeof sha !== "string" || [file.salt, file.iv, file.box].some(x => typeof x !== "string") || !Number.isInteger(file.rounds) || file.rounds < 100000 || file.rounds > 5000000) throw wrong;
   if (![1, 2].includes(file.version)) throw trouble("stop", "Your other device has a newer version of this app. Reload this page to update.");
   return {sha, file};
@@ -1857,7 +1877,7 @@ function gather(){
 /* The other tab saved or cleared the log */
 function otherTab(){
   let raw = null; try { raw = localStorage.getItem(KEY); } catch {}
-  if (!raw){ load(); Object.assign(ui, blank()); closeToast(); refresh(); return drawSync(); }
+  if (!raw){ load(); Object.assign(ui, blank()); closeToast(); show(); return drawSync(); }   /* nothing left: the first screen */
   const before = JSON.stringify(copyLog(state));
   gather();
   arrange();   /* the lists have to match the log again before anything is drawn */
@@ -2201,13 +2221,18 @@ document.querySelector(".rail").addEventListener("click", ev => {
   if (b?.id === "backupicon") openBox();
   else if (b && b.dataset.go !== here()) location.hash = b.dataset.go;
 });
-addEventListener("hashchange", () => { if (ui.fix || ui.weighFix) Object.assign(ui, blank()); show(); });   /* leaving a screen drops a half-finished edit */
+addEventListener("hashchange", () => {
+  if (ui.fix || ui.weighFix) Object.assign(ui, blank());   /* leaving a screen drops a half-finished edit */
+  if (here() !== "log") Object.assign(ui, {date:today(), badDate:null});   /* and Log is back on today the next time you open it */
+  show();
+});
 /* Left open overnight: move "today" along. Open in two tabs: keep them the same. */
 const wake = () => { if (!document.hidden && today() !== drawnOn){ drawnOn = ui.date = today(); refresh(); drawReminder(); } };
 /* Open and in front at midnight: same thing, but if you'd picked another day, that stays picked until you come back */
 let day = today();
 setInterval(() => { if (document.hidden || today() === day) return; if (ui.date === day) wake(); else refresh(); day = today(); }, 5000);
 addEventListener("focus", wake); document.addEventListener("visibilitychange", wake);
+document.addEventListener("pointerdown", () => { if (newDay()){ refresh(); drawReminder(); } }, true);   /* a tap right after the Mac wakes up never lands on yesterday */
 addEventListener("storage", ev => { if (ev.key === KEY || ev.key === null){ otherTab(); } if (ev.key === SYNC) otherKey(); });
 
 /* Rarely (5 of about 300 test launches), a page that opens in the same instant as Chrome itself can't reach its saved log and would look
