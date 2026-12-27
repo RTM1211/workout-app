@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Lz43Z2wEm0U5cpEZPHWv8rUPtYSW0GdyVO3Djnp7tfs='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OystmpNX7IwG0fG90bawIzUpWHjtUyvilzaY8GNhVGI='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1320,7 +1320,9 @@ const screens = {
 /* ---------- Drawing a screen ---------- */
 const stage = document.getElementById("screen");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const here = () => screens[location.hash.slice(1)] ? location.hash.slice(1) : "progress";
+/* Opened from an iPhone's home-screen icon it starts on Log, the screen you need at the gym. Everywhere else it starts on Progress. */
+const fromIcon = navigator.standalone === true;
+const here = () => screens[location.hash.slice(1)] ? location.hash.slice(1) : fromIcon ? "log" : "progress";
 let drawnOn = today();
 
 const layout = s =>
@@ -2228,6 +2230,13 @@ addEventListener("hashchange", () => {
 });
 /* Left open overnight: move "today" along. Open in two tabs: keep them the same. */
 const wake = () => { if (!document.hidden && today() !== drawnOn){ drawnOn = ui.date = today(); refresh(); drawReminder(); } };
+/* An iPhone keeps the app waiting in the background, so tapping the icon often brings back the last screen instead of starting fresh.
+   After an hour away that counts as a new start, so it's on Log again. An open window or a half-finished edit stays where it is. */
+let leftAt = null;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden){ leftAt = Date.now(); return; }
+  if (fromIcon && leftAt !== null && Date.now() - leftAt >= 36e5 && here() !== "log" && !ui.fix && !ui.weighFix && !document.querySelector("dialog[open]")) location.hash = "log";
+});
 /* Open and in front at midnight: same thing, but if you'd picked another day, that stays picked until you come back */
 let day = today();
 setInterval(() => { if (document.hidden || today() === day) return; if (ui.date === day) wake(); else refresh(); day = today(); }, 5000);
