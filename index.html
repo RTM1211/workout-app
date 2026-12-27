@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MISG8v5TMqR9vZVCvoScIDAoIGe1BgNzJzH+BZ0ImRo='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NGQ2p3g2nFRsvh4wyxpHYdZqeASM7kldXhUEgp0fDIw='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -435,7 +435,7 @@ h1,h2,.note,.names span,.lift b,.who b,.reached b,.away span,#toast span,.bubble
 .box .tiny{font-size:13px}.box .first{outline:none}
 .box .next{margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}
 .clashes{list-style:none;margin:0 0 16px}.clashes li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 0;border-top:1px solid var(--line)}.clashes div{flex:1 1 220px}.clashes small{display:block;color:var(--soft)}
-@media (max-width:720px){.begin .pill{width:100%;height:48px}.box .link:not(.close){min-height:40px}.strip{width:100%;padding:8px 14px}.strip button{min-height:40px}}
+@media (max-width:720px){.begin .pill{width:100%;height:48px}.box .link:not(.close){min-height:40px}.strip{width:100%;padding:8px 14px}.strip button{min-height:40px}.stay .tickbox{min-height:40px}.box .stay .tiny{margin-top:0}}
 </style>
 </head>
 <body>
@@ -1714,7 +1714,8 @@ document.getElementById("backupline").addEventListener("click", openBox);
 
 /* ---------- The key lock ----------
    Your passphrase makes a lock. It scrambles the GitHub key kept on this device, and the log before it leaves for GitHub.
-   The passphrase itself is never saved. The unlocked key is only held while the app is open. */
+   The passphrase itself is never saved. The unlocked key is only held while the app is open.
+   If you tick "Stay unlocked on this device", the browser keeps the lock too (see "Staying unlocked" below). */
 const enc = new TextEncoder(), dec = new TextDecoder();
 const to64 = bytes => { let s = ""; new Uint8Array(bytes).forEach(b => { s += String.fromCharCode(b); }); return btoa(s); };
 const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
@@ -1741,7 +1742,7 @@ function record(patch){
   } catch {}
   return r;
 }
-const live = {key:null, lock:null, busy:false, again:false, fails:0, timer:0, last:null, trouble:null, late:false, offline:false};
+const live = {key:null, lock:null, busy:false, again:false, fails:0, timer:0, last:null, trouble:null, late:false, offline:false, opening:false};
 /* retry: sort itself out by trying again. stop: you need to do something. */
 const trouble = (kind, text, wait) => Object.assign(new Error(text), {kind, wait});
 
@@ -1836,6 +1837,7 @@ function otherTab(){
 function otherKey(){
   const {lock, locked} = record() || {};
   if (live.key && (!lock || lock.salt !== live.salt || locked !== live.locked)) lockUp();
+  reopen();
   drawSync();
 }
 /* How many entries are different between two logs */
@@ -1938,10 +1940,62 @@ async function unlock(passphrase){
   holdKey();
   await sync();
 }
+/* ---------- Staying unlocked ----------
+   Only if you tick it. The browser keeps the finished lock in its own storage, in a form that can be used but not read or copied out,
+   not even by this app. Your passphrase isn't in there. Pressing Lock or Disconnect throws it away. */
+const KEPT = KEY + "-lock";
+let keptJobs = Promise.resolve();
+/* One at a time, in order, so a Lock right after a tick always wins. Gives up after a few seconds instead of hanging. */
+function kept(mode, work){
+  const job = () => Promise.race([new Promise((done, fail) => {
+    const open = indexedDB.open(KEPT, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("lock");
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const t = db.transaction("lock", mode), q = work(t.objectStore("lock"));
+        t.oncomplete = () => { db.close(); done(q.result); };
+        t.onerror = t.onabort = () => { db.close(); fail(t.error); };
+      } catch (e) { db.close(); fail(e); }
+    };
+  }), new Promise((_, fail) => setTimeout(() => fail(new Error("too slow")), 4000))]);
+  return keptJobs = keptJobs.catch(() => {}).then(job);
+}
+async function stayUnlocked(on){
+  if (!on){ record({stay:false}); await kept("readwrite", s => s.delete("lock")).catch(() => {}); return true; }
+  const lock = live.lock;
+  try {
+    await kept("readwrite", s => s.put(lock, "lock"));
+    await unscramble(await kept("readonly", s => s.get("lock")), record().lock);   /* make sure it really works before saying so */
+    if (live.lock !== lock) throw 0;   /* locked in the meantime */
+    record({stay:true});
+    return true;
+  } catch { await stayUnlocked(false); return false; }
+}
+/* When the app opens: unlock by itself if you asked for that. If anything is off, it's just locked like before. */
+async function reopen(){
+  const r = record();
+  if (live.key || live.opening || !r?.lock || !r.stay) return;
+  live.opening = true; drawSync();
+  let lock, key, gone = false;
+  try { lock = await kept("readonly", s => s.get("lock")); gone = !lock; } catch {}
+  if (lock) try { key = await unscramble(lock, r.lock); } catch { gone = true; }
+  live.opening = false;
+  const now = record(), same = now?.stay && now.lock?.iv === r.lock.iv && now.locked === r.locked;
+  if (gone && same) record({stay:false});
+  if (key && same && !live.key){
+    Object.assign(live, {key, lock, trouble:null, fails:0});
+    holdKey();
+    if (box.open && !view.file && !view.wait) drawBox();
+    return sync();
+  }
+  drawSync();
+}
 function holdKey(){ const r = record(); Object.assign(live, {salt:r.lock.salt, locked:r.locked}); }
 function lockUp(){ clearTimeout(live.timer); Object.assign(live, {key:null, lock:null, trouble:null, last:null}); }
 /* Forgets the key. The log stays on this device and on GitHub. */
-function disconnect(){ lockUp(); record({lock:null}); }
+function disconnect(){ lockUp(); record({lock:null}); stayUnlocked(false); }
 
 /* Tries again the moment there's a chance it'll work */
 addEventListener("online", () => queueSync(500));
@@ -1952,6 +2006,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) queu
 function syncStatus(){
   const r = record(), n = waiting(), more = `${plural(n, "change")} waiting`;
   if (!r?.lock) return {text:`Not syncing. Saved in this ${place()} only.`, link:"Set up sync"};
+  if (live.opening) return {text:"Syncing…", link:"Details"};
   if (!live.key) return {text:n ? `Saved on this device. ${more}.` : "Saved on this device. Sync is locked.", link:"Unlock to sync", due:n > 0};
   if (live.trouble) return {text:`${live.trouble.message} ${n ? `${more}, saved on this device.` : ""}`, link:live.trouble.kind === "stop" ? "Fix sync" : "Details", due:live.trouble.kind === "stop"};
   if (live.busy || n) return {text:n ? `Syncing ${plural(n, "change")}…` : live.last ? syncedAt() : "Syncing…", link:"Details"};
@@ -1959,11 +2014,11 @@ function syncStatus(){
 }
 const place = () => navigator.standalone || matchMedia("(display-mode:standalone)").matches ? "app" : "browser";
 /* Added to the message after you save something that isn't going anywhere yet */
-const notSent = () => !record()?.lock ? ` Not syncing, only in this ${place()}.` : !live.key ? " Unlock to sync it." : "";
+const notSent = () => !record()?.lock ? ` Not syncing, only in this ${place()}.` : !live.key && !live.opening ? " Unlock to sync it." : "";
 /* The strip at the top of every screen, only there when your devices can't match */
 function drawStrip(){
   const strip = document.getElementById("strip"), r = record(), n = waiting(), off = !r?.lock, stuck = live.trouble?.kind === "stop";
-  const [text, button] = !state.weights.length ? [] : off ? [`<b>Not syncing.</b> What you log here stays in this ${place()} and won't reach your other devices.`, "Set up sync"]
+  const [text, button] = !state.weights.length || live.opening ? [] : off ? [`<b>Not syncing.</b> What you log here stays in this ${place()} and won't reach your other devices.`, "Set up sync"]
     : !live.key ? [`<b>Sync is locked.</b> ${n ? `${plural(n, "change")} waiting here.` : "This may not be your newest log."}`, "Unlock"]
     : stuck ? [`<b>Not syncing.</b> ${live.trouble.message}`, "Fix sync"] : [];
   const html = text ? `<span>${text}</span><button>${button}</button>` : "";
@@ -1997,19 +2052,21 @@ function syncBox(){
   const r = record(), s = syncStatus(), bad = view.syncError ? `<p class="warn">${view.syncError}</p>` : "", secret = `autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"`;
   const clashes = (r?.clashes || []).map((c, i) => { const t = clashText(c); return `<li><div><b>${t.what}</b><small>Kept ${t.kept}, the newest. The other was ${t.other}.</small></div><button class="link" data-do="other" data-i="${i}">Use the other</button><button class="link" data-do="keep" data-i="${i}">OK</button></li>`; }).join("");
   const phrase = `<label>Passphrase<input class="field" type="${view.see ? "text" : "password"}" name="passphrase" ${r?.lock && !live.key ? "autofocus" : ""} autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>`;
+  const stay = on => `<div class="stay"><label class="tickbox"><input type="checkbox" name="stay" ${on ? "checked" : ""}>Stay unlocked on this device</label><p class="tiny">Only tick this on your own devices. Anyone who opens the app here can then change your log.</p>${view.stayError ? `<p class="warn">${view.stayError}</p>` : ""}</div>`;
   const body = !r?.lock ? `<p>${s.text} Connect your private space on GitHub to keep your Mac and iPhone the same.</p>
       <form data-sync="connect"><label>GitHub username<input class="field" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="${r?.owner || ""}" required></label>
         <label>Private space<input class="field" name="repo" ${secret} value="${r?.repo || "workout-log"}" required></label>
-        <label>GitHub key<input class="field secret" name="key" type="text" ${secret} placeholder="github_pat_" required></label>${phrase}
+        <label>GitHub key<input class="field secret" name="key" type="text" ${secret} placeholder="github_pat_" required></label>${phrase}${stay(false)}
         <p class="tiny">Use the same passphrase on every device. It's never saved. If you forget it, your log is still on your devices.</p>${bad}
         <div class="pills"><button class="pill main" ${view.wait ? "disabled" : ""}>${view.wait ? "Connecting…" : "Connect"}</button><button type="button" class="pill" data-do="see">${view.see ? "Hide" : "Show"} passphrase</button></div></form>`
     : view.leave ? `<p>This device forgets your key. Your log stays here and on GitHub, and you can connect again with a key.</p><div class="pills"><button class="pill main" data-do="leave">Disconnect</button><button class="pill" data-do="stay">Cancel</button></div>`
-    : !live.key ? `<p><span data-syncnow>${s.text}</span></p><form data-sync="unlock"><input name="username" autocomplete="username" value="${r.owner}" hidden>${phrase}${bad}
+    : !live.key ? `<p><span data-syncnow>${s.text}</span></p><form data-sync="unlock"><input name="username" autocomplete="username" value="${r.owner}" hidden>${phrase}${stay(false)}${bad}
         <div class="pills"><button class="pill main" ${view.wait ? "disabled" : ""}>${view.wait ? "Unlocking…" : "Unlock and sync"}</button><button type="button" class="pill" data-do="see">${view.see ? "Hide" : "Show"} passphrase</button></div></form><button class="link" data-do="leaving">Disconnect this device</button>`
     : `<p class="${s.due ? "warn" : ""}" data-syncnow role="status">${s.text} ${view.said || ""}</p><p class="tiny">Private space: ${r.owner}/${r.repo}. ${live.offline ? "Opens without a signal." : ""}</p>
        ${live.trouble?.kind === "stop" ? `<p class="tiny">If it's the key, disconnect this device and connect with a new one. Your log stays here.</p>` : ""}
        <div class="pills"><button class="pill main syncnow ${view.show === "done" ? "done" : ""}" data-do="syncnow">${syncButton()}</button><button class="pill" data-do="lock">Lock</button></div>
-       <p class="tiny">Lock stops syncing on this device until you type your passphrase again. Closing the app does the same.</p><button class="link" data-do="leaving">Disconnect this device</button>`;
+       ${stay(r.stay)}
+       <p class="tiny">Lock stops syncing on this device until you type your passphrase again. ${r.stay ? "It also turns off staying unlocked." : "Closing the app does the same."}</p><button class="link" data-do="leaving">Disconnect this device</button>`;
   return `<h2 class="first" tabindex="-1" ${r?.lock && !live.key ? "" : "autofocus"}>Sync</h2>${clashes ? `<p class="warn">Changed on both devices. Check these:</p><ul class="clashes">${clashes}</ul>` : ""}${body}`;
 }
 box.addEventListener("submit", async ev => {
@@ -2020,7 +2077,8 @@ box.addEventListener("submit", async ev => {
   form.querySelector(".warn")?.remove();
   try {
     await (form.dataset.sync === "connect" ? connect({owner:f.username, repo:f.repo, key:f.key, passphrase:f.passphrase}) : unlock(f.passphrase));
-    view = {}; drawBox(); drawSync(); sayHow();
+    const worked = !f.stay || !live.key || await stayUnlocked(true);
+    view = worked ? {} : {stayError:NOT_KEPT}; drawBox(); drawSync(); sayHow();
   } catch (e) {
     /* Keeps what you typed, and only says what's wrong */
     view.wait = false; button.disabled = false; button.textContent = form.dataset.sync === "connect" ? "Connect" : "Unlock and sync";
@@ -2029,6 +2087,16 @@ box.addEventListener("submit", async ev => {
     if (!e.kind) console.error(e);
     drawSync();
   }
+});
+const NOT_KEPT = "This browser wouldn't stay unlocked. Type your passphrase when you open the app.";
+/* The same tick box once you're unlocked */
+box.addEventListener("change", async ev => {
+  if (ev.target.name !== "stay" || ev.target.form || !live.key) return;
+  const on = ev.target.checked;
+  ev.target.disabled = true;
+  const worked = await stayUnlocked(on);
+  view.stayError = worked ? "" : NOT_KEPT;
+  if (box.open && !view.file){ drawBox(); drawSync(); box.querySelector("[name=stay]")?.focus({preventScroll:true}); }
 });
 function settle(i, useOther){
   const all = record().clashes, {kind, kept, other} = all[i];
@@ -2046,7 +2114,7 @@ box.addEventListener("click", ev => {
   const b = ev.target.closest("[data-do]"), what = b?.dataset.do;
   if (what === "see"){ view.see = !view.see; const p = box.querySelector("[name=passphrase]"); p.type = view.see ? "text" : "password"; b.textContent = `${view.see ? "Hide" : "Show"} passphrase`; }
   if (what === "syncnow") syncNow();
-  if (what === "lock"){ lockUp(); record({locked:Date.now()}); drawBox(); drawSync(); }
+  if (what === "lock"){ lockUp(); record({locked:Date.now()}); stayUnlocked(false); view = {see:view.see}; drawBox(); drawSync(); }
   if (what === "leaving" || what === "stay"){ view.leave = what === "leaving"; drawBox(); }
   if (what === "leave"){ disconnect(); view = {}; drawBox(); drawSync(); }
   if (what === "other" || what === "keep") settle(Number(b.dataset.i), what === "other");
@@ -2115,7 +2183,7 @@ try { nothingSaved = localStorage.getItem(KEY) === null; } catch {}
 if (nothingSaved && performance.getEntriesByType("navigation")[0]?.type !== "reload"){
   document.body.inert = true;
   setTimeout(() => location.reload(), 400);
-} else { load(); show(); drawSync(); }
+} else { load(); show(); drawSync(); reopen(); }
 </script>
 
 <!-- Manrope font, built in so the app works with no internet. Leave this last line alone. -->
