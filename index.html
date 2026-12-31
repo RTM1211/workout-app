@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-B37ALkvb3xaykKiaz5yaXctIfSZ4trmWK/b81JMu16o='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/HisOON5GkV1n0Paw9fDNRfgOG323FgatqhruTOOXzg='; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src https://api.github.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1173,7 +1173,8 @@ function removeWeigh(id){
 }
 
 /* ---------- Muscle diagram ----------
-   Red-orange: the main muscle of a lift that went up in the last 7 days.
+   Red-orange: the main muscle of a lift that went up the last time it was trained, today or yesterday. After that it fades like the rest,
+   and a newer workout without an increase turns it soft orange.
    Soft orange: trained today or yesterday. Faded: 2 to 4 days ago. Glass: longer, or never.
    Most muscles get trained twice a week, so in a normal week they come back after 3 days at most. Longer times would leave everything lit all the time. */
 const RESTED = {fade:2, off:5};   /* days since it was trained */
@@ -1191,7 +1192,7 @@ function muscleState(){
     byId[w.ex].muscles.forEach(m => seen(m, w.date, byId[w.ex].name));
     if (daysBetween(w.date, today()) < 7) all[byId[w.ex].muscles[0]]?.ups.push(w);
   });
-  Object.values(all).forEach(s => { const ago = s.last ? daysBetween(s.last, today()) : 99; s.ago = ago; s.tone = s.ups.length ? "up" : ago < RESTED.fade ? "on" : ago < RESTED.off ? "fade" : "off"; });
+  Object.values(all).forEach(s => { const ago = s.last ? daysBetween(s.last, today()) : 99; s.ago = ago; s.tone = ago < RESTED.fade ? s.ups.some(w => w.date === s.last) ? "up" : "on" : ago < RESTED.off ? "fade" : "off"; });
   return all;
 }
 
@@ -1234,7 +1235,7 @@ function readMuscle(m, ev){
     box.querySelectorAll("[data-muscle]").forEach(z => z.classList.toggle("at", z.dataset.muscle === m));
     if (m){
       const s = muscleState()[m];
-      bubble.innerHTML = `<b>${muscleNames[m]}</b><span>${s.last ? `Trained ${spoken(s.last)} (${s.by})` : "Not trained yet"}</span>${s.ups.slice(-3).map(w => `<span>${byId[w.ex].name}: ${moved(byId[w.ex], w.lb).toLowerCase()}, now ${w.weight}</span>`).join("")}`;
+      bubble.innerHTML = `<b>${muscleNames[m]}</b><span>${s.last ? `Trained ${spoken(s.last)} (${s.by})` : "Not trained yet"}</span>${s.ups.slice(-3).map(w => `<span>${byId[w.ex].name}: ${moved(byId[w.ex], w.lb).toLowerCase()}, now ${w.weight}${w.date === s.last ? "" : ` (${spoken(w.date)})`}</span>`).join("")}`;
     }
   }
   if (!m) return;
